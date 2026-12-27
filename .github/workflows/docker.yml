@@ -1,0 +1,49 @@
+name: Validation Docker
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Tester le JAR, Docker et MySQL
+        run: |
+          set -eu
+          mvn -B -ntp clean package
+          url=http://localhost:8080/api/status
+          ready() { curl -fsS --retry 45 --retry-all-errors --retry-delay 2 "$url"; }
+          java -jar target/springdocker-0.0.1-SNAPSHOT.jar > java.log 2>&1 &
+          pid=$!
+          ready | jq -e '.database=="H2"'
+          kill "$pid"
+          wait "$pid" || true
+          docker build -t ens/springdocker:1.0 .
+          docker images
+          docker run -d -p 8080:8080 --name spring-app ens/springdocker:1.0
+          ready | jq -e '.database=="H2"'
+          docker logs spring-app
+          docker stop spring-app
+          docker rm spring-app
+          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 16)
+          export MYSQL_PASSWORD=$(openssl rand -hex 16)
+          docker compose up -d
+          ready | jq -e '.database=="MySQL"'
+          curl -fsS -X POST http://localhost:8080/api/visits
+          docker compose down
+          docker compose up -d
+          ready | jq -e '.database=="MySQL" and .visits==1'
+          docker compose ps
+          nc -z 127.0.0.1 3306
+          google-chrome --headless --no-sandbox --window-size=960,620 --virtual-time-budget=5000 --screenshot=lancement.png http://localhost:8080/
+          docker compose down
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lancement
+          path: lancement.png

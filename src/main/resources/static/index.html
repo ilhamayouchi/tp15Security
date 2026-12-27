@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TP 15 | Spring Docker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3fa;color:#102945;font:18px system-ui;display:grid;place-items:center;min-height:100vh}
+main{width:min(660px,94%);background:white;border-radius:20px;box-shadow:0 16px 48px #1234;overflow:hidden}
+header{background:#102945;color:white;padding:32px 40px}small{letter-spacing:3px;color:#70e3cb;font-weight:bold}h1{margin:10px 0 0;font-size:38px}
+section{padding:28px 40px}p{color:#08745d;margin:0 0 18px;font-weight:600}
+div{display:flex;justify-content:space-between;border-top:1px solid #dce6ee;padding:16px 0}
+button{margin-top:12px;background:#155dc1;color:white;border:none;padding:13px 20px;border-radius:8px;font:inherit;cursor:pointer}
+</style>
+<main>
+<header><small>TP 15 / SPRING BOOT</small><h1>Spring Docker</h1></header>
+<section>
+<p id="state" role="status">Connexion en cours…</p>
+<div>Base de données <strong id="db">—</strong></div>
+<div>Visites enregistrées <strong id="count">—</strong></div>
+<button id="add">Enregistrer une visite</button>
+</section>
+</main>
+<script>
+async function refresh(save=false){
+  const state=document.querySelector('#state');
+  try{
+    if(save && !(await fetch('/api/visits',{method:'POST'})).ok) throw Error();
+    const response=await fetch('/api/status');
+    if(!response.ok) throw Error();
+    const data=await response.json();
+    document.querySelector('#db').textContent=data.database;
+    document.querySelector('#count').textContent=data.visits;
+    state.textContent='●  Application active · Base connectée';
+  }catch{ state.textContent='Connexion impossible'; state.style.color='crimson'; }
+}
+document.querySelector('#add').onclick=()=>refresh(true);
+refresh();
+</script>
+</html>
